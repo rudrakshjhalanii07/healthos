@@ -21,7 +21,7 @@
     },
     "web": {
       "output": "server",
-      "favicon": "./assets/images/favicon.png",
+      "favicon": "./public/icon.png",
       "name": "HealthOS",
       "backgroundColor": "#000000",
       "themeColor": "#000000"
