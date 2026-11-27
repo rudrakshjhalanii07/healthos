@@ -5,7 +5,17 @@ import { AppState } from 'react-native';
 import { api, ApiError } from './api';
 import { addDays, type DateKey, todayKey } from './dates';
 import type { Tag } from './foods';
-import { type LearnedPlan, planFromProposal, type Proposal } from './learn';
+import {
+  DEMO_EMAIL,
+  DEMO_ENABLED,
+  DEMO_PREFS,
+  DEMO_PROFILE,
+  demoCalibrationStart,
+  demoEntries,
+  demoWeighIns,
+  isDemo,
+} from './demo';
+import { buildProposal, type LearnedPlan, planFromProposal, type Proposal } from './learn';
 import { type DayType, DAY_WEIGHT, type PlannerSettings } from './planner';
 import {
   type Allowance,
@@ -33,7 +43,11 @@ export type Entry = {
   createdAt: number;
 };
 
-export type Settings = PlannerSettings & { weekStartsOn: 0 | 1 };
+export type Settings = PlannerSettings & {
+  weekStartsOn: 0 | 1;
+  /** How much of last week's miss rolls into this week, as a % of the weekly goal. Beyond it is forgiven. */
+  carryCapPct: number;
+};
 
 export type WeighIn = { date: DateKey; kg: number };
 
@@ -69,6 +83,7 @@ export const DEFAULT_SETTINGS: Settings = {
   minDaily: 1200,
   maxDaily: 3500,
   weekStartsOn: 1,
+  carryCapPct: 12,
   // Flat until the user's own weekday pattern has been learned.
   dayWeights: [1, 1, 1, 1, 1, 1, 1],
   correction: 'balanced',
@@ -105,6 +120,34 @@ function withProfile(d: Data, profile: Profile, prefs: Prefs): Data {
     calibrationStart: d.calibrationStart ?? todayKey(),
     settings: { ...d.settings, ...targetSettings(profile, learned) },
   };
+}
+
+/** Accepts a proposal: adopts the learned plan, its weekday pattern and any chosen treats. */
+function withProposal(d: Data, proposal: Proposal, treats: Allowance[]): Data {
+  if (!d.profile) return d;
+  const learned = planFromProposal(proposal, todayKey());
+  const prefs = d.prefs ? { ...d.prefs, allowances: [...d.prefs.allowances, ...treats] } : d.prefs;
+  return {
+    ...d,
+    learned,
+    prefs,
+    proposalSnoozedUntil: null,
+    settings: { ...d.settings, ...targetSettings(d.profile, learned), dayWeights: learned.dayWeights },
+  };
+}
+
+/** The sample user's data (dev only): a month of mock logs with the learned plan already applied. */
+function demoData(): Data {
+  const today = todayKey();
+  const base = withProfile(EMPTY, DEMO_PROFILE, DEMO_PREFS);
+  const seeded: Data = {
+    ...base,
+    calibrationStart: demoCalibrationStart(today),
+    entries: demoEntries(today, base.settings.weekStartsOn),
+    weighIns: demoWeighIns(today),
+  };
+  const proposal = buildProposal(seeded, today);
+  return proposal ? withProposal(seeded, proposal, []) : seeded;
 }
 
 type LegacySettings = Partial<Settings> & { dayTypes?: DayType[]; flexWeight?: number };
@@ -246,6 +289,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const push = async (): Promise<void> => {
     const a = accountRef.current;
     if (!a || !sync.current.dirty || pushing.current) return;
+    // The demo user has no server copy: nothing to save.
+    if (isDemo(a.email)) {
+      sync.current = FRESH;
+      setSyncStatus('saved');
+      return;
+    }
     pushing.current = true;
     setSyncStatus('saving');
     const sent = a.data;
@@ -327,6 +376,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (wait || !cached) await refreshed;
   };
 
+  /** Dev only: sign in as the sample user without touching the network. */
+  const openDemo = () => {
+    sync.current = FRESH;
+    setSyncStatus('saved');
+    show({ email: DEMO_EMAIL, data: demoData() });
+  };
+
   type AuthResponse = { user: { email: string } };
 
   const signIn = async (raw: string, password: string) => {
@@ -369,6 +425,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const session = await AsyncStorage.getItem(SESSION_KEY).catch(() => null);
       // An expired session is detected by the first server call, which then signs out.
       if (session) await open(session, { wait: false });
+      else if (DEMO_ENABLED) openDemo();
     })()
       .catch(() => {})
       .finally(() => setReady(true));
@@ -461,19 +518,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }),
     removeWeighIn: (date) =>
       update((d) => ({ ...d, weighIns: d.weighIns.filter((w) => w.date !== date) }), `weigh:${date}`),
-    applyProposal: (proposal, treats) =>
-      update((d) => {
-        if (!d.profile) return d;
-        const learned = planFromProposal(proposal, todayKey());
-        const prefs = d.prefs ? { ...d.prefs, allowances: [...d.prefs.allowances, ...treats] } : d.prefs;
-        return {
-          ...d,
-          learned,
-          prefs,
-          proposalSnoozedUntil: null,
-          settings: { ...d.settings, ...targetSettings(d.profile, learned), dayWeights: learned.dayWeights },
-        };
-      }),
+    applyProposal: (proposal, treats) => update((d) => withProposal(d, proposal, treats)),
     snoozeProposal: (days) => update((d) => ({ ...d, proposalSnoozedUntil: addDays(todayKey(), days) })),
     addEntry: (entry) =>
       update((d) => ({

@@ -185,11 +185,11 @@ function SettingsForm({ onClose }: { onClose: () => void }) {
         </Field>
 
         <Field
-          label="When a day runs over"
+          label="Within the week · when a day runs over"
           hint={
             {
-              fast: 'Up to 40% of the next day goes to paying it back; the rest spreads over the week.',
-              balanced: 'Up to 30% of the next day goes to paying it back; the rest spreads over the week.',
+              fast: 'Up to 40% of the next day goes to paying it back; the rest spreads over the remaining days.',
+              balanced: 'Up to 30% of the next day goes to paying it back; the rest spreads over the remaining days.',
               gentle: 'Spread evenly over the rest of the week — no single day takes the hit.',
             }[draft.correction]
           }>
@@ -202,6 +202,28 @@ function SettingsForm({ onClose }: { onClose: () => void }) {
               { value: 'gentle', label: 'Gentle' },
             ]}
           />
+        </Field>
+
+        <Field
+          label="After the week ends · carry into next week"
+          hint={
+            draft.carryCapPct === 0
+              ? 'Off — every week starts fresh. Whatever is left after Sunday is let go.'
+              : `Separate from the setting above. If the week still doesn’t balance by Sunday, up to ±${Math.round(
+                  (draft.weeklyGoal * draft.carryCapPct) / 100,
+                ).toLocaleString('en-US')} kcal (${draft.carryCapPct}% of your weekly goal) rolls into next week. The rest is let go.`
+          }>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.three }}>
+            <Button size="sm" disabled={draft.carryCapPct <= 0} onPress={() => set('carryCapPct', Math.max(0, draft.carryCapPct - 1))}>
+              −
+            </Button>
+            <T variant="mono" color={Colors.text} style={{ minWidth: 48, textAlign: 'center' }}>
+              {draft.carryCapPct}%
+            </T>
+            <Button size="sm" disabled={draft.carryCapPct >= 30} onPress={() => set('carryCapPct', Math.min(30, draft.carryCapPct + 1))}>
+              +
+            </Button>
+          </View>
         </Field>
 
         {data.prefs && (

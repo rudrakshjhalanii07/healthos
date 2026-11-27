@@ -36,6 +36,8 @@ export type PlannerInput = {
   dayOverrides: Record<DateKey, DayType>;
   /** Calories set aside on specific days for planned treats (beer on Saturday, etc.). */
   reservedByDate?: Record<DateKey, number>;
+  /** Calories carried in from last week's unrecovered miss (negative = overspent). Already capped. */
+  carryIn?: number;
 };
 
 export type DayStatus = 'past' | 'today' | 'future';
@@ -66,7 +68,9 @@ export type DayPlan = {
 
 export type WeekPlan = {
   days: DayPlan[];
+  /** The week's budget: the settings goal plus anything carried in. */
   goal: number;
+  carryIn: number;
   /** Actual calories logged this week. */
   logged: number;
   /** Logged plus assumed values for unlogged past days. */
@@ -153,7 +157,9 @@ function planRemaining(food: number, weights: number[], over: number, min: numbe
  */
 export function buildWeekPlan(input: PlannerInput): WeekPlan {
   const { dates, today, settings, consumedByDate, closedDays } = input;
-  const { weeklyGoal: goal, minDaily: min, maxDaily: max } = settings;
+  const { minDaily: min, maxDaily: max } = settings;
+  const carryIn = input.carryIn ?? 0;
+  const goal = settings.weeklyGoal + carryIn;
 
   const perDay = dates.map((d) => dayWeightFor(d, input));
   const types = perDay.map((d) => d.type);
@@ -225,6 +231,7 @@ export function buildWeekPlan(input: PlannerInput): WeekPlan {
   return {
     days,
     goal,
+    carryIn,
     logged,
     accounted,
     remaining: goal - accounted,

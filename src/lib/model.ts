@@ -23,7 +23,7 @@ export function entryMacros(e: Entry): Macros {
 const FALLBACK_CFG: MacroConfig = { proteinG: 120, fatPct: 0.28, fatMinG: 45, carbMinG: 60 };
 
 /** Everything the dashboard needs for one week, derived from stored data. */
-export function buildModel(data: Data, dates: DateKey[], today: DateKey) {
+export function buildModel(data: Data, dates: DateKey[], today: DateKey, carryIn = 0) {
   const prefs = data.prefs ?? DEFAULT_PREFS;
   const cfg = data.profile ? macroConfig(data.profile, data.learned?.fatPct) : FALLBACK_CFG;
   // While still learning, don't front-load paybacks — just observe and spread overages gently.
@@ -47,6 +47,7 @@ export function buildModel(data: Data, dates: DateKey[], today: DateKey) {
     dates,
     today,
     settings,
+    carryIn,
     consumedByDate,
     closedDays: data.closedDays,
     dayOverrides: data.dayOverrides,

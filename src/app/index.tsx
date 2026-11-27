@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { CoachCard } from '@/components/coach-card';
 import { DayLog } from '@/components/day-log';
 import { FoodLogger } from '@/components/food-logger';
+import { HistoryCard } from '@/components/history-card';
 import { MacroCard } from '@/components/macro-card';
 import { CalibrationCard, ProposalCard, WeightCard } from '@/components/plan-cards';
 import { Ring } from '@/components/ring';
@@ -15,11 +16,13 @@ import { ThemeToggle } from '@/components/theme-toggle';
 import { Badge, Button, Card, CardHeader, IconButton, Icons, ProgressBar, T } from '@/components/ui';
 import { WeekStrip } from '@/components/week-strip';
 import { Colors, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { buildHistory } from '@/lib/archive';
 import { addDays, type DateKey, formatDay, startOfWeek, todayKey, weekDates, weekday, weekRangeLabel } from '@/lib/dates';
 import { coachHints } from '@/lib/coach';
 import { analyzeHabits, buildProposal, calibrationStatus, weightTrend } from '@/lib/learn';
 import { buildModel } from '@/lib/model';
 import { classifyWeight, type DayPlan, type WeekPlan } from '@/lib/planner';
+import { isDemo } from '@/lib/demo';
 import { useStore } from '@/lib/store';
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
@@ -52,7 +55,8 @@ export default function Dashboard() {
   const dates = weekDates(weekStart);
   const selected = picked && dates.includes(picked) ? picked : dates.includes(today) ? today : dates[0];
 
-  const model = buildModel(data, dates, today);
+  const history = buildHistory(data, today);
+  const model = buildModel(data, dates, today, history.carryInFor(weekStart));
   const { plan, macroPlan, prefs } = model;
   const day = plan.days.find((d) => d.date === selected)!;
   const dayIndex = plan.days.indexOf(day);
@@ -104,6 +108,11 @@ export default function Dashboard() {
                 {!compact && (
                   <Badge color={Colors.textDim} bg={Colors.surfaceRaised}>
                     Weekly planner
+                  </Badge>
+                )}
+                {isDemo(email) && (
+                  <Badge color={Colors.warn} bg={Colors.warnSoft}>
+                    Demo data
                   </Badge>
                 )}
               </View>
@@ -239,6 +248,8 @@ export default function Dashboard() {
               />
             </View>
 
+            <HistoryCard weeks={history.weeks} />
+
             <T variant="caption" style={{ textAlign: 'center', paddingVertical: Spacing.three }}>
               Your plan syncs to {email} and works offline. Estimates use typical portion sizes and are approximate.
             </T>
@@ -257,6 +268,7 @@ function BudgetCard({ plan, wide, compact }: { plan: WeekPlan; wide: boolean; co
   const stats = [
     { label: 'Weekly goal', value: fmt(plan.goal) },
     { label: 'Logged', value: fmt(plan.logged) },
+    ...(plan.carryIn !== 0 ? [{ label: 'Carried in', value: `${plan.carryIn > 0 ? '+' : '−'}${fmt(Math.abs(plan.carryIn))}` }] : []),
     { label: 'Open days', value: String(plan.openDays) },
     {
       label: 'Projected',
@@ -437,6 +449,15 @@ function InsightsCard({ wide, plan, settingsMin }: { wide: boolean; plan: WeekPl
     insights.push({
       tone: 'info',
       text: `${fmt(reserved)} kcal reserved for planned treats — other days carry ~${fmt(reserved / 7)} kcal less to make room.`,
+    });
+  }
+
+  // First, so the 4-item cap below never hides it.
+  if (plan.carryIn !== 0) {
+    const debt = plan.carryIn < 0;
+    insights.unshift({
+      tone: debt ? 'warn' : 'good',
+      text: `Carrying ${debt ? '−' : '+'}${fmt(Math.abs(plan.carryIn))} kcal from last week — this week’s budget is ${fmt(plan.goal)} instead of ${fmt(plan.goal - plan.carryIn)}.`,
     });
   }
 
