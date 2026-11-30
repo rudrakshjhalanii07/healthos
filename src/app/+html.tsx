@@ -19,6 +19,10 @@ const pickTheme = `
 })();
 `;
 
+const SITE_URL = 'https://healthos.opulenceoutput.in';
+const DESCRIPTION =
+  'A nutrition planner that budgets calories across the week, not the day, and adapts to how you actually eat.';
+
 // Only register in production builds; a service worker in dev would serve stale bundles.
 const registerServiceWorker = `
 if ('serviceWorker' in navigator) {
@@ -46,6 +50,22 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
         <meta name="apple-mobile-web-app-title" content="HealthOS" />
+
+        {/* Defaults for search results and link previews (WhatsApp, LinkedIn, Slack, X). These are
+            read from the server HTML, so they live here rather than in a client-side <Head>. */}
+        <meta name="description" content={DESCRIPTION} />
+        <meta property="og:type" content="website" />
+        <meta property="og:site_name" content="HealthOS" />
+        <meta property="og:title" content="HealthOS · Weekly calorie planner" />
+        <meta property="og:description" content={DESCRIPTION} />
+        <meta property="og:image" content={`${SITE_URL}/icons/icon-512.png`} />
+        <meta property="og:image:width" content="512" />
+        <meta property="og:image:height" content="512" />
+        <meta property="og:image:alt" content="HealthOS app icon" />
+        <meta name="twitter:card" content="summary" />
+        <meta name="twitter:title" content="HealthOS · Weekly calorie planner" />
+        <meta name="twitter:description" content={DESCRIPTION} />
+        <meta name="twitter:image" content={`${SITE_URL}/icons/icon-512.png`} />
 
         <style dangerouslySetInnerHTML={{ __html: themeCss() }} />
         <script dangerouslySetInnerHTML={{ __html: pickTheme }} />

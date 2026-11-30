@@ -41,7 +41,15 @@ export default function Login() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  if (!ready) return <View style={styles.screen} />;
+  // Title renders even before the store is ready, so the server-rendered page carries it.
+  if (!ready)
+    return (
+      <View style={styles.screen}>
+        <Head>
+          <title>HealthOS · Sign in</title>
+        </Head>
+      </View>
+    );
 
   const email = normalizeEmail(emailText);
   const mismatch = mode === 'signUp' && confirmPw.length > 0 && confirmPw !== password;

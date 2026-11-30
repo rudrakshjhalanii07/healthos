@@ -70,7 +70,15 @@ export default function Onboarding() {
     if (saved && data.profile) router.replace('/');
   }, [saved, data.profile]);
 
-  if (!ready) return <View style={styles.screen} />;
+  // Title renders even before the store is ready, so the server-rendered page carries it.
+  if (!ready)
+    return (
+      <View style={styles.screen}>
+        <Head>
+          <title>HealthOS · {editing ? 'Edit profile' : 'Set up'}</title>
+        </Head>
+      </View>
+    );
 
   const setP = (patch: Partial<Profile>) => setProfile((p) => ({ ...p, ...patch }));
   const setF = (patch: Partial<Prefs>) => setPrefs((p) => sanitize({ ...p, ...patch }));

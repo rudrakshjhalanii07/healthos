@@ -86,13 +86,24 @@ export default function Dashboard() {
   const dayEntries = data.entries.filter((e) => e.date === selected).sort((a, b) => a.createdAt - b.createdAt);
   const dayName = day.status === 'today' ? 'Today' : formatDay(selected, { weekday: 'short', month: 'short', day: 'numeric' });
 
-  if (!ready) return <View style={styles.screen} />;
+  // The title renders before the ready check, so the server-rendered page carries it too:
+  // link previews and crawlers never run the client, and would otherwise see an empty <title>.
+  const head = (
+    <Head>
+      <title>HealthOS · Weekly calorie planner</title>
+    </Head>
+  );
+
+  if (!ready)
+    return (
+      <View style={styles.screen}>
+        {head}
+      </View>
+    );
 
   return (
     <View style={styles.screen}>
-      <Head>
-        <title>HealthOS · Weekly calorie planner</title>
-      </Head>
+      {head}
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <ScrollView contentContainerStyle={[styles.scroll, compact && { padding: Spacing.three }]}>
           <View style={styles.container}>
